@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gabriel's Horn (Torricelli's Trumpet) — 3D Calculus Explorer</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for crisp mathematical typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060911;
+      color: #e2e8f0;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      background: radial-gradient(circle at 50% 45%, #11192e 0%, #070b14 60%, #030509 100%);
+    }
+
+    /* Custom Scrollbar for HUD */
+    .hud-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .hud-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 9999px;
+    }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 9999px;
+    }
+    .hud-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.6);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.75);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+    }
+    input[type="range"].violet-slider::-webkit-slider-thumb {
+      background: #a78bfa;
+      box-shadow: 0 0 10px rgba(167, 139, 250, 0.75);
+    }
+    input[type="range"].emerald-slider::-webkit-slider-thumb {
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+    }
+
+    /* Glassmorphism panel */
+    .glass-panel {
+      background: rgba(11, 17, 32, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .katex {
+      font-size: 0.94em;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- Full-Viewport 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left Title & Equation Header -->
+  <header class="fixed top-4 left-4 z-20 max-w-[calc(100vw-5rem)] sm:max-w-md pointer-events-auto">
+    <div class="glass-panel rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+        <span class="text-[11px] font-semibold uppercase tracking-widest text-sky-400">Torricelli’s Trumpet • Mathematical & Physical Lab</span>
+      </div>
+      <h1 class="mt-0.5 text-lg sm:text-xl font-bold tracking-tight text-white">
+        Gabriel’s Horn: \( y = \frac{1}{x} \)
+      </h1>
+      <p class="mt-0.5 text-[11px] text-slate-300 leading-relaxed">
+        Surface of revolution on \( x \in [1, b] \) exhibiting finite volume, infinite area, unbounded centroid, and acoustic/viscous singularities.
+      </p>
+    </div>
+  </header>
+
+  <!-- Mobile / Desktop HUD Toggle Button -->
+  <button
+    id="toggle-hud-btn"
+    aria-label="Toggle Control Panel"
+    class="fixed top-4 right-4 z-30 glass-panel hover:bg-slate-800/80 active:scale-95 transition-all rounded-xl p-3 text-slate-200 flex items-center gap-2 text-xs font-medium shadow-lg"
+  >
+    <svg id="icon-panel-close" class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+    </svg>
+    <svg id="icon-panel-open" class="w-4 h-4 text-sky-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+    </svg>
+    <span id="toggle-hud-label" class="hidden sm:inline">Hide Lab</span>
+  </button>
+
+  <!-- Right-Side Collapsible Scientific Laboratory Panel -->
+  <aside
+    id="hud-panel"
+    class="fixed top-16 sm:top-20 right-4 bottom-20 sm:bottom-6 z-20 w-[calc(100vw-2rem)] sm:w-[445px] glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300 ease-out"
+  >
+    <!-- Global Domain & Visual Bar (Always Accessible at Top of Panel) -->
+    <div class="px-4 pt-3.5 pb-3 border-b border-slate-800/90 bg-slate-950/50 space-y-2.5">
+      <div class="flex justify-between items-center text-xs">
+        <label for="slider-b" class="font-semibold text-slate-200 flex items-center gap-1.5">
+          <span>Upper Bound \( b \)</span>
+          <span class="text-[10px] font-mono text-slate-400">(\(x \in [1, b]\))</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <span id="label-b" class="font-mono text-sky-400 font-bold text-sm">25.0</span>
+        </div>
+      </div>
+      <input id="slider-b" type="range" min="1.5" max="150" step="0.5" value="25.0" />
+
+      <!-- 4 Main Laboratory Navigation Tabs -->
+      <div class="grid grid-cols-4 gap-1 bg-slate-900/95 p-1 rounded-xl border border-slate-800 pt-1">
+        <button data-tab="paradox" class="lab-tab-btn px-1.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">
+          Paradoxes
+        </button>
+        <button data-tab="mechanics" class="lab-tab-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-slate-200 transition">
+          Mass & Spin
+        </button>
+        <button data-tab="physics" class="lab-tab-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-slate-200 transition">
+          Physics
+        </button>
+        <button data-tab="curves" class="lab-tab-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-slate-200 transition">
+          Curves & \(x_0\)
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Tab Body -->
+    <div class="hud-scroll overflow-y-auto p-4 sm:p-5 space-y-4 flex-1">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: INTEGRALS & PAINTER'S PARADOX (3 MODES)            -->
+      <!-- ========================================================= -->
+      <div id="tab-paradox" class="tab-content space-y-4">
+        <!-- Core Calculus Theorem Summary -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl bg-emerald-950/30 border border-emerald-500/25 p-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">Convergent Volume</div>
+            <div class="font-mono text-base font-bold text-white mt-0.5" id="val-volume">3.01593</div>
+            <div class="text-[10px] text-slate-300 mt-1">
+              \(V(b) = \pi\!\left(1 - \frac{1}{b}\right) \to \pi\)
+            </div>
+            <div class="font-mono text-[10px] text-emerald-400 mt-0.5" id="val-volume-pct">96.00% of \(\pi\)</div>
+          </div>
+
+          <div class="rounded-xl bg-amber-950/30 border border-amber-500/25 p-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Divergent Surface Area</div>
+            <div class="font-mono text-base font-bold text-white mt-0.5" id="val-area">20.4221</div>
+            <div class="text-[10px] text-slate-300 mt-1">
+              \(A(b) = 2\pi\!\int_1^b \frac{\sqrt{1+x^{-4}}}{x}\,dx\)
+            </div>
+            <div class="font-mono text-[10px] text-amber-400 mt-0.5" id="val-area-bound">&gt; \(2\pi\ln b = 20.22\)</div>
+          </div>
+        </div>
+
+        <!-- Painter's Paradox 3-Mode Simulator -->
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Painter’s Paradox & Physical Resolution
+            </h3>
+            <button id="btn-replay-sim" class="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/30 transition">
+              Replay Animation
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800">
+            <button data-sim="fill" class="sim-tab-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+              A: Fill Vol (\(\pi\))
+            </button>
+            <button data-sim="coat" class="sim-tab-btn px-2 py-1.5 rounded-lg text-[10px] font-medium text-slate-300 hover:text-white transition">
+              B: Uniform Coat
+            </button>
+            <button data-sim="thinning" class="sim-tab-btn px-2 py-1.5 rounded-lg text-[10px] font-medium text-slate-300 hover:text-white transition">
+              C: Thinning Limit
+            </button>
+          </div>
+
+          <!-- Mode A Details -->
+          <div id="sim-panel-fill" class="space-y-2 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Paint Inside Horn</div>
+                <div id="sim-fill-used" class="font-mono font-bold text-emerald-300 mt-0.5">0.00000 u³</div>
+              </div>
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Left in Can (\(\pi - V\))</div>
+                <div id="sim-fill-left" class="font-mono font-bold text-sky-300 mt-0.5">3.14159 u³</div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+              <strong>Interior Fill:</strong> Pouring \(\pi \approx 3.14159\text{ u}^3\) of paint fills the <em>entire</em> infinitely long horn, leaving \(\pi/b\) spare paint in the reservoir!
+            </p>
+          </div>
+
+          <!-- Mode B Details -->
+          <div id="sim-panel-coat" class="hidden space-y-2 text-xs">
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-slate-300">Constant-Thickness Paint Budget \(B\)</span>
+                <span id="label-budget" class="font-mono text-amber-300 font-semibold">15.0 u²</span>
+              </div>
+              <input id="slider-budget" class="amber-slider" type="range" min="4" max="32" step="0.5" value="15.0" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Exhausted At \(x_{\max}\)</div>
+                <div id="sim-coat-xmax" class="font-mono font-bold text-rose-400 mt-0.5">x = 10.67</div>
+              </div>
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Asymptote \(e^{B/2\pi}\)</div>
+                <div id="sim-coat-bound" class="font-mono font-bold text-amber-300 mt-0.5">x ≈ 10.88</div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+              <strong>Constant Thickness Failure:</strong> Any coat with fixed thickness \(\delta &gt; 0\) requires volume \(\delta \cdot A(b) \to \infty\), halting sharply at \(x_{\max}\) (red ring).
+            </p>
+          </div>
+
+          <!-- Mode C Details -->
+          <div id="sim-panel-thinning" class="hidden space-y-2 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Coat Thickness \(\tau(x_0) = \frac{1}{2x_0^2}\)</div>
+                <div id="sim-thin-tau" class="font-mono font-bold text-cyan-300 mt-0.5">0.03125 u</div>
+              </div>
+              <div class="bg-slate-950/80 rounded-lg p-2 border border-slate-800">
+                <div class="text-[10px] text-slate-400">At Tip \(\tau(b) = \frac{1}{2b^2}\)</div>
+                <div id="sim-thin-tip" class="font-mono font-bold text-rose-400 mt-0.5">0.00080 u</div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+              <strong>Physical Resolution:</strong> Filling the interior coats the inner wall automatically because the radial thickness \(\tau(x) = r(x) = 1/x\) (or \(\tau(x) \propto x^{-2}\)) shrinks to zero—violating atomic/molecular paint grain size!
+            </p>
+          </div>
+        </div>
+
+        <!-- Comparison Test & p-Horn Generalization -->
+        <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-300">
+            \(p\)-Series Comparison & Generalization \(y = x^{-p}\)
+          </h3>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            For a generalized horn \(y = x^{-p}\):
+            <br />• Volume converges iff \(2p &gt; 1 \iff p &gt; \tfrac{1}{2}\).
+            <br />• Surface area diverges iff \(p \le 1\).
+            <br />• Thus the <strong>Paradoxical Zone</strong> is \(p \in (\tfrac{1}{2}, 1]\), with Gabriel’s Horn sitting right at the critical boundary \(p = 1\)!
+          </p>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: CENTER OF MASS, INERTIA & DIFFERENTIAL GEOMETRY    -->
+      <!-- ========================================================= -->
+      <div id="tab-mechanics" class="tab-content hidden space-y-4">
+        <!-- Phenomenon 2: Center of Mass Paradox -->
+        <div class="rounded-xl bg-slate-900/75 border border-rose-500/25 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></span>
+              Center of Mass Paradox (\(\bar{x} \to \infty\))
+            </h3>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
+              <input id="toggle-com" type="checkbox" checked class="accent-rose-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span>3D Marker</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Centroid \(\bar{x}(b) = \frac{b \ln b}{b - 1}\)</div>
+              <div id="val-com" class="font-mono font-bold text-rose-300 text-sm mt-0.5">3.3530</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Total Mass \(M(b)\) (\(\rho=1\))</div>
+              <div id="val-mass" class="font-mono font-bold text-emerald-300 text-sm mt-0.5">3.0159 &lt; π</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            <strong>Unbounded Balance Point:</strong> Although the horn’s total mass never exceeds \(\pi\), its first moment \(\int_1^b x \cdot \frac{\pi}{x^2}\,dx = \pi \ln b \to \infty\). You can never balance Gabriel’s Horn on a fulcrum!
+          </p>
+        </div>
+
+        <!-- Phenomenon 3: Moment of Inertia & Rotational Dynamics -->
+        <div class="rounded-xl bg-slate-900/75 border border-indigo-500/25 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+              Moment of Inertia: \(I_x \to \frac{\pi}{6}\) vs. \(I_y \to \infty\)
+            </h3>
+            <button id="btn-spin-horn" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 transition">
+              Spin Axial (\(\omega_x\))
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Axial \(I_x = \frac{\pi}{6}(1 - b^{-3})\)</div>
+              <div id="val-ix" class="font-mono font-bold text-emerald-300 mt-0.5">0.52360 → π/6</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Transverse \(I_y \sim \pi(b - 1)\)</div>
+              <div id="val-iy" class="font-mono font-bold text-amber-300 mt-0.5">75.66 → ∞</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            <strong>Rotational Paradox:</strong> Spinning Gabriel’s Horn around its symmetry axis (\(x\)) requires <em>finite</em> kinetic energy \(K = \frac{1}{2}I_x\omega^2 \le \frac{\pi}{12}\omega^2\), yet flipping it end-over-end (\(y/z\)) requires <em>infinite</em> torque!
+          </p>
+        </div>
+
+        <!-- Phenomenon 4: Gaussian Curvature & Arc Length -->
+        <div class="rounded-xl bg-slate-900/75 border border-cyan-500/25 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              Gaussian Curvature \(K(x) &lt; 0\) & Arc Length
+            </h3>
+            <button id="btn-curvature-map" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 transition">
+              Curvature Heatmap
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Curvature \(K(x_0)\)</div>
+              <div id="val-gaussian-k" class="font-mono font-bold text-cyan-300 mt-0.5">-0.00388</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Meridian Arc Length \(L(b)\)</div>
+              <div id="val-arclength" class="font-mono font-bold text-slate-200 mt-0.5">24.14 → ∞</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            <strong>Hyperbolic Saddle Geometry:</strong> \(K(x) = -\frac{1}{x^4(1 + x^{-4})^2} &lt; 0\) everywhere (flaring axially while curving circularly), asymptotically flattening (\(K \to 0^-\)) as \(x \to \infty\).
+          </p>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: PHYSICAL PHENOMENA (ACOUSTICS & FLUID DYNAMICS)    -->
+      <!-- ========================================================= -->
+      <div id="tab-physics" class="tab-content hidden space-y-4">
+        <!-- Phenomenon 5: Webster's Acoustic Horn Equation -->
+        <div class="rounded-xl bg-slate-900/75 border border-sky-500/25 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+              Webster’s Acoustic Wave Equation
+            </h3>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
+              <input id="toggle-waves" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span>Animate Waves</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Pressure Gain \(P(x_0)/P(1) = x_0\)</div>
+              <div id="val-wave-amp" class="font-mono font-bold text-sky-300 mt-0.5">4.00×</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Cutoff Freq \(f_c = \frac{c}{2\pi}\)</div>
+              <div class="font-mono font-bold text-emerald-300 mt-0.5">54.6 Hz (air)</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            <strong>Acoustic Amplification:</strong> By Webster’s Horn Equation \(\frac{1}{S}\frac{\partial}{\partial x}(S\frac{\partial p}{\partial x}) = \frac{1}{c^2}\frac{\partial^2 p}{\partial t^2}\) with \(S(x) = \pi/x^2\), acoustic energy flux \(I \cdot S \propto p^2/x^2\) stays constant—forcing pressure amplitude \(p(x) \propto x \to \infty\) down the narrowing throat!
+          </p>
+        </div>
+
+        <!-- Phenomenon 6: Hagen-Poiseuille Viscous Flow Resistance -->
+        <div class="rounded-xl bg-slate-900/75 border border-amber-500/25 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Hagen-Poiseuille Viscous Singularity
+            </h3>
+            <span class="text-[10px] font-mono text-amber-400">\(R(b) \propto b^5\)</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Hydraulic Resistance \(R(b)/\mu\)</div>
+              <div id="val-resistance" class="font-mono font-bold text-amber-300 mt-0.5">4.97 × 10⁶</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">Fill Time at Fixed \(\Delta P\)</div>
+              <div class="font-mono font-bold text-rose-400 mt-0.5">\(T \to \infty\)</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            <strong>Why You Can’t Actually Pour \(\pi\) Paint In:</strong> By Poiseuille’s law, differential flow resistance \(dR = \frac{8\mu}{\pi r(x)^4}dx = \frac{8\mu}{\pi}x^4 dx\). Integrating gives \(R(b) = \frac{8\mu}{5\pi}(b^5 - 1) \to \infty\)—requiring infinite pressure or infinite time to fill!
+          </p>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: MULTI-CURVE PLOT & DIFFERENTIAL WASHER INSPECTOR   -->
+      <!-- ========================================================= -->
+      <div id="tab-curves" class="tab-content hidden space-y-4">
+        <!-- Multi-Property Live Convergence vs Divergence Chart -->
+        <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+              Asymptotic Scaling Comparison on \([1, b]\)
+            </span>
+            <span class="text-[10px] font-mono text-sky-400">\(b = \)<span id="badge-b">25.0</span></span>
+          </div>
+          <canvas id="calculus-chart" class="w-full h-40 block rounded-lg"></canvas>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1 pt-1 text-[10px] font-mono">
+            <span class="flex items-center gap-1.5 text-emerald-400">
+              <span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> \(V(x) \to \pi\) (Bounded)
+            </span>
+            <span class="flex items-center gap-1.5 text-amber-400">
+              <span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span> \(A(x) \sim 2\pi\ln x \to \infty\)
+            </span>
+            <span class="flex items-center gap-1.5 text-rose-400">
+              <span class="w-2.5 h-0.5 bg-rose-400 inline-block"></span> \(\bar{x}(x) \sim \ln x \to \infty\)
+            </span>
+            <span class="flex items-center gap-1.5 text-indigo-400">
+              <span class="w-2.5 h-0.5 bg-indigo-400 inline-block"></span> \(I_x(x) \to \pi/6\) (Bounded)
+            </span>
+          </div>
+        </div>
+
+        <!-- Cross-Section Washer Slicer at x0 -->
+        <div class="rounded-xl bg-slate-900/75 border border-violet-500/25 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+              Cross-Section Inspector at \(x_0\)
+            </h3>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
+              <input id="toggle-slice" type="checkbox" checked class="accent-violet-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span>Show Disk</span>
+            </label>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between items-center text-xs">
+              <label for="slider-x0" class="font-medium text-slate-200">Slice Position \( x_0 \in [1, b] \)</label>
+              <span id="label-x0" class="font-mono text-violet-300 font-semibold">4.00</span>
+            </div>
+            <input id="slider-x0" class="violet-slider" type="range" min="1.0" max="25.0" step="0.05" value="4.0" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2">
+              <div class="text-[10px] text-slate-400">Radius \(r = 1/x_0\)</div>
+              <div id="metric-radius" class="font-mono text-xs font-semibold text-white mt-0.5">0.2500</div>
+            </div>
+            <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2">
+              <div class="text-[10px] text-slate-400">\(dV/dx = \pi/x_0^2\)</div>
+              <div id="metric-dv" class="font-mono text-xs font-semibold text-emerald-300 mt-0.5">0.1963</div>
+            </div>
+            <div class="rounded-lg bg-slate-950/80 border border-violet-500/30 p-2">
+              <div class="text-[10px] text-violet-300">Ratio \(dA/dV\)</div>
+              <div id="metric-ratio" class="font-mono text-xs font-bold text-amber-300 mt-0.5">8.01×</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- SHARED MESH APPEARANCE CONTROLS (BOTTOM OF HUD)           -->
+      <!-- ========================================================= -->
+      <section class="space-y-2.5 border-t border-slate-800/80 pt-3.5">
+        <div class="flex justify-between items-center text-xs">
+          <label for="slider-opacity" class="font-medium text-slate-300">Glass Shell Opacity</label>
+          <span id="label-opacity" class="font-mono text-slate-400">38%</span>
+        </div>
+        <input id="slider-opacity" type="range" min="0.10" max="0.95" step="0.01" value="0.38" />
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-wireframe" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 text-slate-200 transition flex items-center justify-center gap-2">
+            <span id="dot-wireframe" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            Wireframe Mesh
+          </button>
+          <button id="btn-autorotate" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 text-slate-300 transition flex items-center justify-center gap-2">
+            <span id="dot-autorotate" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            Orbit Camera
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <!-- Bottom Camera View Presets Bar -->
+  <nav aria-label="Camera Presets" class="fixed bottom-4 left-4 right-4 sm:right-auto z-20 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full">
+      <button data-view="iso" class="view-btn px-3 py-2 rounded-xl text-xs font-medium bg-sky-500/25 text-sky-300 border border-sky-500/40 transition whitespace-nowrap">
+        Overview
+      </button>
+      <button data-view="front" class="view-btn px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800/80 border border-transparent transition whitespace-nowrap">
+        Inside Mouth (\(x \to \infty\))
+      </button>
+      <button data-view="side" class="view-btn px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800/80 border border-transparent transition whitespace-nowrap">
+        Side Asymptote \(y=1/x\)
+      </button>
+      <button data-view="com" class="view-btn px-3 py-2 rounded-xl text-xs font-medium text-rose-300 hover:bg-slate-800/80 border border-transparent transition whitespace-nowrap">
+        Track Centroid \(\bar{x}\)
+      </button>
+      <button data-view="follow" class="view-btn px-3 py-2 rounded-xl text-xs font-medium text-emerald-300 hover:bg-slate-800/80 border border-transparent transition whitespace-nowrap">
+        Follow Paint Front
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '\\(', right: '\\)', display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+
+      // ==========================================
+      // 1. COMPREHENSIVE MATHEMATICAL & PHYSICS STATE
+      // ==========================================
+      const state = {
+        b: 25.0,
+        axialSegments: 160,
+        radialSegments: 64,
+        opacity: 0.38,
+        wireframe: false,
+        autoRotate: false,
+        sliceEnabled: true,
+        x0: 4.0,
+        // Painter's Paradox simulation state
+        simMode: 'fill', // 'fill' | 'coat' | 'thinning'
+        simPlaying: true,
+        fillFrontX: 1.0,
+        coatFrontX: 1.0,
+        paintBudget: 15.0,
+        // Phenomena toggles
+        showCoM: true,
+        spinAxial: false,
+        curvatureHeatmap: false,
+        showWaves: true,
+        cameraMode: 'iso', // 'iso' | 'front' | 'side' | 'com' | 'follow'
+      };
+
+      // ==========================================
+      // 2. THREE.JS SCENE, CAMERA & RENDERER
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060911, 0.0065);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        container.clientWidth / container.clientHeight,
+        0.04,
+        800
+      );
+      camera.position.set(12.5, 4.8, 16.0);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxDistance = 240;
+      controls.minDistance = 0.25;
+      controls.target.set(8.5, 0, 0);
+      controls.autoRotate = state.autoRotate;
+      controls.autoRotateSpeed = 0.8;
+
+      // ==========================================
+      // 3. STUDIO LIGHTING
+      // ==========================================
+      scene.add(new THREE.AmbientLight(0x334155, 1.45));
+
+      const keyLight = new THREE.DirectionalLight(0x7dd3fc, 2.2);
+      keyLight.position.set(16, 20, 18);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x818cf8, 1.6);
+      rimLight.position.set(-14, -14, -16);
+      scene.add(rimLight);
+
+      const dynamicLight = new THREE.PointLight(0x34d399, 1.5, 75);
+      dynamicLight.position.set(5, 0, 0);
+      scene.add(dynamicLight);
+
+      // ==========================================
+      // 4. COORDINATE AXES & EXTENDED GRID (UP TO 150)
+      // ==========================================
+      const gridHelper = new THREE.GridHelper(320, 160, 0x1e293b, 0x0f172a);
+      gridHelper.position.set(150, -1.35, 0);
+      scene.add(gridHelper);
+
+      function createAxisSprite(text, color = '#94a3b8', scale = 0.55) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.font = '600 40px "JetBrains Mono", monospace';
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 128, 64);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(scale * 2, scale, 1);
+        return sprite;
+      }
+
+      function buildAxes() {
+        const axesGroup = new THREE.Group();
+
+        const xGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-0.5, 0, 0),
+          new THREE.Vector3(154, 0, 0),
+        ]);
+        axesGroup.add(new THREE.Line(xGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })));
+
+        const yGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, -1.6, 0),
+          new THREE.Vector3(0, 1.6, 0),
+        ]);
+        axesGroup.add(new THREE.Line(yGeo, new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.55 })));
+
+        const zGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, -1.6),
+          new THREE.Vector3(0, 0, 1.6),
+        ]);
+        axesGroup.add(new THREE.Line(zGeo, new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.55 })));
+
+        const xLabel = createAxisSprite('X → ∞', '#38bdf8', 0.65);
+        xLabel.position.set(156, 0.25, 0);
+        axesGroup.add(xLabel);
+
+        const yLabel = createAxisSprite('Y (1/x)', '#34d399', 0.6);
+        yLabel.position.set(0, 1.85, 0);
+        axesGroup.add(yLabel);
+
+        const tickMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.55 });
+        for (let x = 1; x <= 150; x++) {
+          const isMajor = x === 1 || x % 10 === 0;
+          const tickSize = isMajor ? 0.14 : 0.04;
+          const tGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(x, -tickSize, 0),
+            new THREE.Vector3(x, tickSize, 0),
+          ]);
+          axesGroup.add(new THREE.Line(tGeo, tickMat));
+
+          if (isMajor) {
+            const numSprite = createAxisSprite(`x=${x}`, '#64748b', 0.45);
+            numSprite.position.set(x, -0.38, 0);
+            axesGroup.add(numSprite);
+          }
+        }
+        scene.add(axesGroup);
+      }
+      buildAxes();
+
+      // ==========================================
+      // 5. GABRIEL'S HORN, HEATMAP & PAINT MESHES
+      // ==========================================
+      const hornGroup = new THREE.Group();
+      scene.add(hornGroup);
+
+      const glassHornMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.18,
+        metalness: 0.15,
+        roughness: 0.15,
+        transparent: true,
+        opacity: state.opacity,
+        ior: 1.45,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+
+      // Gaussian Curvature Vertex-Color Material
+      const curvatureMaterial = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.28,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+      });
+
+      const wireframeMaterial = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.2,
+      });
+
+      const paintFillMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x10b981,
+        emissive: 0x059669,
+        emissiveIntensity: 0.65,
+        roughness: 0.18,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+      });
+
+      const paintCoatMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+      });
+
+      // Thinning-coat material (fades from cyan to transparent as thickness tau(x) -> 0)
+      const thinningCoatMaterial = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+      });
+
+      const mouthRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+      const profileCurveMat = new THREE.LineBasicMaterial({ color: 0x34d399 });
+
+      let hornMesh = null;
+      let hornWireMesh = null;
+      let mouthRingMesh = null;
+      let tailCapMesh = null;
+      let profileLine = null;
+
+      let paintFillMesh = null;
+      let paintFillCap = null;
+      let paintCoatMesh = null;
+      let paintCoatFrontRing = null;
+
+      /**
+       * Parametric surface of revolution y = 1/x on [xStart, xEnd]
+       * Includes vertex colors for Gaussian Curvature K(x) < 0 and Thinning Paint tau(x).
+       */
+      function createHornSectionGeometry(xStart, xEnd, axialSegs, radialSegs, radialOffset = 0, colorMode = 'curvature') {
+        const geometry = new THREE.BufferGeometry();
+        const vertices = [];
+        const normals = [];
+        const colors = [];
+        const indices = [];
+
+        const span = Math.max(0.0001, xEnd - xStart);
+        const color = new THREE.Color();
+
+        for (let i = 0; i <= axialSegs; i++) {
+          const t = i / axialSegs;
+          const u = Math.pow(t, 1.35);
+          const x = xStart + span * u;
+          const r = 1 / x + radialOffset;
+
+          const nxBase = 1 / (x * x);
+          const normLen = Math.hypot(nxBase, 1);
+
+          // Gaussian curvature K(x) = -1 / (x^4 * (1 + x^-4)^2) in [-0.25, 0)
+          const kVal = -1 / (Math.pow(x, 4) * Math.pow(1 + Math.pow(x, -4), 2));
+          const kNorm = Math.min(1, Math.abs(kVal) * 4.0); // 1 at x=1 (strong saddle), 0 as x->inf
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const v = (j / radialSegs) * Math.PI * 2;
+            const cosV = Math.cos(v);
+            const sinV = Math.sin(v);
+
+            vertices.push(x, r * cosV, r * sinV);
+            normals.push(nxBase / normLen, cosV / normLen, sinV / normLen);
+
+            if (colorMode === 'curvature') {
+              // Deep magenta/violet at high negative curvature (x=1) -> cool cyan/slate as K -> 0
+              color.setHSL(0.55 + 0.32 * kNorm, 0.85, 0.45 + 0.15 * kNorm);
+            } else {
+              // Thinning coat mode: bright cyan where thick (x=1) -> fading pale where molecularly thin
+              const thickNorm = Math.pow(1 / x, 0.65);
+              color.setHSL(0.52, 0.9 * thickNorm, 0.25 + 0.45 * thickNorm);
+            }
+            colors.push(color.r, color.g, color.b);
+          }
+        }
+
+        const stride = radialSegs + 1;
+        for (let i = 0; i < axialSegs; i++) {
+          for (let j = 0; j < radialSegs; j++) {
+            const a = i * stride + j;
+            const bIdx = (i + 1) * stride + j;
+            const c = (i + 1) * stride + (j + 1);
+            const d = i * stride + (j + 1);
+
+            indices.push(a, bIdx, d);
+            indices.push(bIdx, c, d);
+          }
+        }
+
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geometry.setIndex(indices);
+        return geometry;
+      }
+
+      function rebuildHorn() {
+        [hornMesh, hornWireMesh, mouthRingMesh, tailCapMesh, profileLine].forEach((obj) => {
+          if (obj) {
+            hornGroup.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+          }
+        });
+
+        const { b, axialSegments, radialSegments, wireframe, curvatureHeatmap } = state;
+
+        const hornGeo = createHornSectionGeometry(1, b, axialSegments, radialSegments, 0, 'curvature');
+        hornMesh = new THREE.Mesh(hornGeo, curvatureHeatmap ? curvatureMaterial : glassHornMaterial);
+        hornGroup.add(hornMesh);
+
+        hornWireMesh = new THREE.Mesh(hornGeo, wireframeMaterial);
+        hornWireMesh.visible = wireframe;
+        hornGroup.add(hornWireMesh);
+
+        const mouthRingGeo = new THREE.TorusGeometry(1.0, 0.015, 16, radialSegments);
+        mouthRingGeo.rotateY(Math.PI / 2);
+        mouthRingMesh = new THREE.Mesh(mouthRingGeo, mouthRingMat);
+        mouthRingMesh.position.set(1, 0, 0);
+        hornGroup.add(mouthRingMesh);
+
+        const rEnd = 1 / b;
+        const tailRingGeo = new THREE.TorusGeometry(rEnd, Math.max(0.004, rEnd * 0.05), 12, radialSegments);
+        tailRingGeo.rotateY(Math.PI / 2);
+        tailCapMesh = new THREE.Mesh(tailRingGeo, mouthRingMat);
+        tailCapMesh.position.set(b, 0, 0);
+        hornGroup.add(tailCapMesh);
+
+        const curvePoints = [];
+        const curveSteps = 200;
+        for (let i = 0; i <= curveSteps; i++) {
+          const x = 1 + ((b - 1) * i) / curveSteps;
+          curvePoints.push(new THREE.Vector3(x, 1 / x + 0.004, 0));
+        }
+        const curveGeo = new THREE.BufferGeometry().setFromPoints(curvePoints);
+        profileLine = new THREE.Line(curveGeo, profileCurveMat);
+        hornGroup.add(profileLine);
+      }
+
+      function updatePaintMeshes() {
+        [paintFillMesh, paintFillCap, paintCoatMesh, paintCoatFrontRing].forEach((obj) => {
+          if (obj) {
+            hornGroup.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+          }
+        });
+        paintFillMesh = null;
+        paintFillCap = null;
+        paintCoatMesh = null;
+        paintCoatFrontRing = null;
+
+        if (state.simMode === 'fill' && state.fillFrontX > 1.005) {
+          const endX = Math.min(state.fillFrontX, state.b);
+          const segs = Math.max(24, Math.round(((endX - 1) / state.b) * 140));
+          const fillGeo = createHornSectionGeometry(1, endX, segs, 48, -0.005, 'curvature');
+          paintFillMesh = new THREE.Mesh(fillGeo, paintFillMaterial);
+          hornGroup.add(paintFillMesh);
+
+          const rFront = Math.max(0.002, 1 / endX - 0.005);
+          const capGeo = new THREE.CircleGeometry(rFront, 48);
+          capGeo.rotateY(Math.PI / 2);
+          paintFillCap = new THREE.Mesh(capGeo, paintFillMaterial);
+          paintFillCap.position.set(endX, 0, 0);
+          hornGroup.add(paintFillCap);
+
+          dynamicLight.position.set(endX, 0, 0);
+          dynamicLight.color.setHex(0x34d399);
+        } else if (state.simMode === 'coat' && state.coatFrontX > 1.005) {
+          const endX = Math.min(state.coatFrontX, state.b);
+          const segs = Math.max(24, Math.round(((endX - 1) / state.b) * 140));
+          const coatGeo = createHornSectionGeometry(1, endX, segs, 48, 0.007, 'curvature');
+          paintCoatMesh = new THREE.Mesh(coatGeo, paintCoatMaterial);
+          hornGroup.add(paintCoatMesh);
+
+          const rFront = 1 / endX + 0.008;
+          const ringGeo = new THREE.TorusGeometry(rFront, Math.max(0.008, rFront * 0.04), 12, 48);
+          ringGeo.rotateY(Math.PI / 2);
+          paintCoatFrontRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+          paintCoatFrontRing.position.set(endX, 0, 0);
+          hornGroup.add(paintCoatFrontRing);
+
+          dynamicLight.position.set(endX, 0, 0);
+          dynamicLight.color.setHex(0xfbbf24);
+        } else if (state.simMode === 'thinning') {
+          const segs = 120;
+          const thinGeo = createHornSectionGeometry(1, state.b, segs, 48, -0.003, 'thinning');
+          paintCoatMesh = new THREE.Mesh(thinGeo, thinningCoatMaterial);
+          hornGroup.add(paintCoatMesh);
+        }
+      }
+
+      // ==========================================
+      // 6. CENTER OF MASS (CENTROID) 3D MARKER
+      // ==========================================
+      const comGroup = new THREE.Group();
+      scene.add(comGroup);
+
+      const comSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfb7185 })
+      );
+      comGroup.add(comSphere);
+
+      const comHalo = new THREE.Mesh(
+        new THREE.RingGeometry(0.14, 0.21, 32),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      comGroup.add(comHalo);
+
+      const comPlumbGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -1.35, 0),
+        new THREE.Vector3(0, 1.35, 0),
+      ]);
+      const comPlumbLine = new THREE.Line(
+        comPlumbGeo,
+        new THREE.LineDashedMaterial({ color: 0xfb7185, dashSize: 0.12, gapSize: 0.08 })
+      );
+      comPlumbLine.computeLineDistances();
+      comGroup.add(comPlumbLine);
+
+      const comLabelSprite = createAxisSprite('CoM x̄', '#fb7185', 0.48);
+      comLabelSprite.position.set(0, 1.52, 0);
+      comGroup.add(comLabelSprite);
+
+      function getCenterOfMassX(b) {
+        if (b <= 1.0001) return 1.0;
+        return (b * Math.log(b)) / (b - 1);
+      }
+
+      function updateCoMVisuals() {
+        const xBar = getCenterOfMassX(state.b);
+        comGroup.visible = state.showCoM;
+        comGroup.position.set(xBar, 0, 0);
+      }
+
+      // ==========================================
+      // 7. WEBSTER'S ACOUSTIC WAVEFRONT RINGS
+      // ==========================================
+      const waveGroup = new THREE.Group();
+      scene.add(waveGroup);
+
+      const WAVE_COUNT = 8;
+      const waveRings = [];
+      for (let i = 0; i < WAVE_COUNT; i++) {
+        const geo = new THREE.TorusGeometry(1, 0.018, 12, 48);
+        geo.rotateY(Math.PI / 2);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.85,
+        });
+        const ring = new THREE.Mesh(geo, mat);
+        waveGroup.add(ring);
+        waveRings.push({ mesh: ring, mat, phase: i / WAVE_COUNT });
+      }
+
+      function updateAcousticWaves(dt) {
+        waveGroup.visible = state.showWaves;
+        if (!state.showWaves) return;
+
+        for (let i = 0; i < WAVE_COUNT; i++) {
+          const w = waveRings[i];
+          w.phase = (w.phase + dt * 0.22) % 1.0;
+          const x = 1 + w.phase * (state.b - 1);
+          const r = 1 / x;
+          w.mesh.position.set(x, 0, 0);
+          w.mesh.scale.set(1, r, r);
+
+          // Pressure amplitude P(x) ~ x: color shifts from cool cyan (x=1) to intense white/amber high-pressure (large x)
+          const pressureNorm = Math.min(1, (x - 1) / 25);
+          w.mat.color.setHSL(0.55 - 0.45 * pressureNorm, 0.95, 0.55 + 0.25 * pressureNorm);
+          w.mat.opacity = 0.85 * (1 - Math.pow(w.phase, 3));
+        }
+      }
+
+      // ==========================================
+      // 8. CROSS-SECTION INSPECTOR DISK (x0)
+      // ==========================================
+      const sliceGroup = new THREE.Group();
+      scene.add(sliceGroup);
+
+      const washerMat = new THREE.MeshPhysicalMaterial({
+        color: 0xa78bfa,
+        emissive: 0x7c3aed,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+
+      const baseSliceDiskGeo = new THREE.CircleGeometry(1, 64);
+      baseSliceDiskGeo.rotateY(Math.PI / 2);
+      const sliceDiskMesh = new THREE.Mesh(baseSliceDiskGeo, washerMat);
+      sliceGroup.add(sliceDiskMesh);
+
+      const baseSliceRimGeo = new THREE.TorusGeometry(1, 0.016, 16, 64);
+      baseSliceRimGeo.rotateY(Math.PI / 2);
+      const sliceRimMesh = new THREE.Mesh(baseSliceRimGeo, new THREE.MeshBasicMaterial({ color: 0xddd6fe }));
+      sliceGroup.add(sliceRimMesh);
+
+      function updateSliceVisuals() {
+        if (state.x0 > state.b) {
+          state.x0 = state.b;
+          document.getElementById('slider-x0').value = state.x0;
+        }
+        const r0 = 1 / state.x0;
+        sliceGroup.visible = state.sliceEnabled;
+        sliceGroup.position.set(state.x0, 0, 0);
+        sliceDiskMesh.scale.set(1, r0, r0);
+        sliceRimMesh.scale.set(1, r0, r0);
+      }
+
+      // ==========================================
+      // 9. NUMERICAL CALCULUS & EXHAUSTION SOLVER
+      // ==========================================
+      function computeSurfaceArea(b, subintervals = 1600) {
+        if (b <= 1) return 0;
+        const n = subintervals % 2 === 0 ? subintervals : subintervals + 1;
+        const h = (b - 1) / n;
+        const f = (x) => (1 / x) * Math.sqrt(1 + 1 / Math.pow(x, 4));
+        let sum = f(1) + f(b);
+        for (let i = 1; i < n; i++) {
+          const x = 1 + i * h;
+          sum += (i % 2 === 0 ? 2 : 4) * f(x);
+        }
+        return 2 * Math.PI * (h / 3) * sum;
+      }
+
+      function computeArcLength(b, subintervals = 1200) {
+        if (b <= 1) return 0;
+        const n = subintervals % 2 === 0 ? subintervals : subintervals + 1;
+        const h = (b - 1) / n;
+        const f = (x) => Math.sqrt(1 + 1 / Math.pow(x, 4));
+        let sum = f(1) + f(b);
+        for (let i = 1; i < n; i++) {
+          const x = 1 + i * h;
+          sum += (i % 2 === 0 ? 2 : 4) * f(x);
+        }
+        return (h / 3) * sum;
+      }
+
+      function solveCoatExhaustionX(budget) {
+        let low = 1.0;
+        let high = Math.max(150, Math.exp(budget / (2 * Math.PI)) * 1.5);
+        for (let iter = 0; iter < 36; iter++) {
+          const mid = 0.5 * (low + high);
+          const area = computeSurfaceArea(mid, 600);
+          if (area < budget) low = mid;
+          else high = mid;
+        }
+        return 0.5 * (low + high);
+      }
+
+      // ==========================================
+      // 10. MULTI-CURVE ASYMPTOTIC CHART (CANVAS)
+      // ==========================================
+      const chartCanvas = document.getElementById('calculus-chart');
+      const chartCtx = chartCanvas.getContext('2d');
+
+      function drawCalculusChart() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = chartCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        if (chartCanvas.width !== Math.round(rect.width * dpr) || chartCanvas.height !== Math.round(rect.height * dpr)) {
+          chartCanvas.width = Math.round(rect.width * dpr);
+          chartCanvas.height = Math.round(rect.height * dpr);
+        }
+
+        const w = chartCanvas.width;
+        const h = chartCanvas.height;
+        chartCtx.clearRect(0, 0, w, h);
+
+        const padL = 28 * dpr;
+        const padR = 12 * dpr;
+        const padT = 12 * dpr;
+        const padB = 20 * dpr;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const b = state.b;
+        const maxVal = Math.max(12, computeSurfaceArea(b, 400) * 1.08);
+
+        const mapX = (x) => padL + ((x - 1) / (b - 1)) * plotW;
+        const mapY = (val) => padT + plotH - (val / maxVal) * plotH;
+
+        chartCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        chartCtx.lineWidth = 1 * dpr;
+        chartCtx.beginPath();
+        chartCtx.moveTo(padL, padT);
+        chartCtx.lineTo(padL, padT + plotH);
+        chartCtx.lineTo(padL + plotW, padT + plotH);
+        chartCtx.stroke();
+
+        // Asymptote y = pi
+        const yPi = mapY(Math.PI);
+        chartCtx.save();
+        chartCtx.setLineDash([4 * dpr, 4 * dpr]);
+        chartCtx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+        chartCtx.beginPath();
+        chartCtx.moveTo(padL, yPi);
+        chartCtx.lineTo(padL + plotW, yPi);
+        chartCtx.stroke();
+        chartCtx.restore();
+
+        chartCtx.fillStyle = '#34d399';
+        chartCtx.font = `600 ${9 * dpr}px "JetBrains Mono", monospace`;
+        chartCtx.fillText('y=π', 3 * dpr, yPi + 3 * dpr);
+
+        const samples = 95;
+        const step = (b - 1) / samples;
+
+        // 1. Surface Area A(x) (Amber)
+        chartCtx.strokeStyle = '#fbbf24';
+        chartCtx.lineWidth = 2 * dpr;
+        chartCtx.beginPath();
+        let runningArea = 0;
+        const integrand = (x) => (1 / x) * Math.sqrt(1 + 1 / Math.pow(x, 4));
+        for (let i = 0; i <= samples; i++) {
+          const x = 1 + i * step;
+          if (i > 0) {
+            const xPrev = x - step;
+            const xMid = 0.5 * (xPrev + x);
+            runningArea += 2 * Math.PI * (step / 6) * (integrand(xPrev) + 4 * integrand(xMid) + integrand(x));
+          }
+          const px = mapX(x);
+          const py = mapY(runningArea);
+          if (i === 0) chartCtx.moveTo(px, py);
+          else chartCtx.lineTo(px, py);
+        }
+        chartCtx.stroke();
+
+        // 2. Center of Mass x_bar(x) (Rose)
+        chartCtx.strokeStyle = '#fb7185';
+        chartCtx.lineWidth = 1.8 * dpr;
+        chartCtx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const x = 1 + i * step;
+          const xBar = getCenterOfMassX(x);
+          const px = mapX(x);
+          const py = mapY(xBar);
+          if (i === 0) chartCtx.moveTo(px, py);
+          else chartCtx.lineTo(px, py);
+        }
+        chartCtx.stroke();
+
+        // 3. Volume V(x) (Emerald)
+        chartCtx.strokeStyle = '#34d399';
+        chartCtx.lineWidth = 2.2 * dpr;
+        chartCtx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const x = 1 + i * step;
+          const vol = Math.PI * (1 - 1 / x);
+          const px = mapX(x);
+          const py = mapY(vol);
+          if (i === 0) chartCtx.moveTo(px, py);
+          else chartCtx.lineTo(px, py);
+        }
+        chartCtx.stroke();
+
+        // 4. Axial Inertia I_x(x) (Indigo)
+        chartCtx.strokeStyle = '#818cf8';
+        chartCtx.lineWidth = 1.8 * dpr;
+        chartCtx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const x = 1 + i * step;
+          const ix = (Math.PI / 6) * (1 - Math.pow(x, -3));
+          const px = mapX(x);
+          const py = mapY(ix);
+          if (i === 0) chartCtx.moveTo(px, py);
+          else chartCtx.lineTo(px, py);
+        }
+        chartCtx.stroke();
+
+        // Cursor at x0
+        const cx = mapX(state.x0);
+        chartCtx.save();
+        chartCtx.setLineDash([2 * dpr, 2 * dpr]);
+        chartCtx.strokeStyle = 'rgba(167, 139, 250, 0.75)';
+        chartCtx.beginPath();
+        chartCtx.moveTo(cx, padT);
+        chartCtx.lineTo(cx, padT + plotH);
+        chartCtx.stroke();
+        chartCtx.restore();
+
+        chartCtx.fillStyle = '#64748b';
+        chartCtx.font = `${9 * dpr}px "JetBrains Mono", monospace`;
+        chartCtx.fillText('1', padL - 2 * dpr, h - 5 * dpr);
+        chartCtx.fillText(`b=${b.toFixed(0)}`, padL + plotW - 26 * dpr, h - 5 * dpr);
+      }
+
+      // ==========================================
+      // 11. DASHBOARD READOUTS UPDATE
+      // ==========================================
+      function updateDashboard() {
+        const b = state.b;
+        const x0 = state.x0;
+
+        // Tab 1: Integrals & Painter's Paradox
+        const volume = Math.PI * (1 - 1 / b);
+        const volumePct = ((volume / Math.PI) * 100).toFixed(2);
+        const surfaceArea = computeSurfaceArea(b);
+        const lowerBound = 2 * Math.PI * Math.log(b);
+
+        document.getElementById('label-b').textContent = b.toFixed(1);
+        document.getElementById('badge-b').textContent = b.toFixed(1);
+        document.getElementById('val-volume').textContent = volume.toFixed(5);
+        document.getElementById('val-volume-pct').textContent = `${volumePct}% of π`;
+        document.getElementById('val-area').textContent = surfaceArea.toFixed(4);
+        document.getElementById('val-area-bound').textContent = `> 2π·ln(b) = ${lowerBound.toFixed(2)}`;
+
+        const filledVol = Math.PI * (1 - 1 / Math.min(state.fillFrontX, b));
+        const remainingVol = Math.max(0, Math.PI - filledVol);
+        document.getElementById('sim-fill-used').textContent = `${filledVol.toFixed(5)} u³`;
+        document.getElementById('sim-fill-left').textContent = `${remainingVol.toFixed(5)} u³`;
+
+        const xMax = solveCoatExhaustionX(state.paintBudget);
+        const approxXMax = Math.exp(state.paintBudget / (2 * Math.PI));
+        document.getElementById('label-budget').textContent = `${state.paintBudget.toFixed(1)} u²`;
+        document.getElementById('sim-coat-xmax').textContent = `x = ${xMax.toFixed(2)}`;
+        document.getElementById('sim-coat-bound').textContent = `x ≈ ${approxXMax.toFixed(2)}`;
+
+        document.getElementById('sim-thin-tau').textContent = `${(1 / (2 * x0 * x0)).toFixed(5)} u`;
+        document.getElementById('sim-thin-tip').textContent = `${(1 / (2 * b * b)).toExponential(2)} u`;
+
+        // Tab 2: Mass, Inertia & Geometry
+        const xBar = getCenterOfMassX(b);
+        const ix = (Math.PI / 6) * (1 - Math.pow(b, -3));
+        const iy = Math.PI * (b - 1 + 0.25 * (1 - Math.pow(b, -3)));
+        const k0 = -1 / (Math.pow(x0, 4) * Math.pow(1 + Math.pow(x0, -4), 2));
+        const arcLen = computeArcLength(b);
+
+        document.getElementById('val-com').textContent = xBar.toFixed(4);
+        document.getElementById('val-mass').textContent = `${volume.toFixed(4)} < π`;
+        document.getElementById('val-ix').textContent = `${ix.toFixed(5)} → π/6`;
+        document.getElementById('val-iy').textContent = `${iy.toFixed(2)} → ∞`;
+        document.getElementById('val-gaussian-k').textContent = k0.toExponential(3);
+        document.getElementById('val-arclength').textContent = `${arcLen.toFixed(2)} → ∞`;
+
+        // Tab 3: Physical Phenomena
+        const resistanceOverMu = ((8 / (5 * Math.PI)) * (Math.pow(b, 5) - 1));
+        document.getElementById('val-wave-amp').textContent = `${x0.toFixed(2)}×`;
+        document.getElementById('val-resistance').textContent = resistanceOverMu.toExponential(2);
+
+        // Tab 4: Cross-Section Inspector at x0
+        const r0 = 1 / x0;
+        const dvDx = Math.PI / (x0 * x0);
+        const daDx = ((2 * Math.PI) / x0) * Math.sqrt(1 + 1 / Math.pow(x0, 4));
+        const ratio = daDx / dvDx;
+
+        document.getElementById('label-x0').textContent = x0.toFixed(2);
+        document.getElementById('metric-radius').textContent = r0.toFixed(4);
+        document.getElementById('metric-dv').textContent = dvDx.toFixed(4);
+        document.getElementById('metric-ratio').textContent = `${ratio.toFixed(2)}×`;
+
+        drawCalculusChart();
+      }
+
+      // ==========================================
+      // 12. CAMERA PRESET TRANSITIONS
+      // ==========================================
+      let cameraTween = null;
+
+      function animateCameraTo(targetPos, targetLookAt) {
+        cameraTween = {
+          startPos: camera.position.clone(),
+          endPos: targetPos.clone(),
+          startLook: controls.target.clone(),
+          endLook: targetLookAt.clone(),
+          progress: 0,
+        };
+      }
+
+      function setCameraPreset(view) {
+        state.cameraMode = view;
+
+        document.querySelectorAll('.view-btn').forEach((btn) => {
+          const isMatch = btn.dataset.view === view;
+          btn.classList.toggle('bg-sky-500/25', isMatch);
+          btn.classList.toggle('text-sky-300', isMatch);
+          btn.classList.toggle('border-sky-500/40', isMatch);
+          btn.classList.toggle('text-slate-300', !isMatch);
+          btn.classList.toggle('border-transparent', !isMatch);
+        });
+
+        const midX = Math.min(state.b * 0.4, 28);
+        const dist = Math.max(10, Math.min(state.b * 0.9, 52));
+
+        if (view === 'iso') {
+          animateCameraTo(new THREE.Vector3(midX + 4.0, 4.6, dist * 0.85), new THREE.Vector3(midX, 0, 0));
+        } else if (view === 'side') {
+          animateCameraTo(new THREE.Vector3(midX + 1.0, 0.2, dist * 1.05), new THREE.Vector3(midX + 1.0, 0, 0));
+        } else if (view === 'front') {
+          animateCameraTo(new THREE.Vector3(-2.4, 0.12, 0.01), new THREE.Vector3(8.0, 0, 0));
+        } else if (view === 'com') {
+          const xBar = getCenterOfMassX(state.b);
+          animateCameraTo(new THREE.Vector3(xBar + 2.5, 2.2, 6.5), new THREE.Vector3(xBar, 0, 0));
+        }
+      }
+
+      // ==========================================
+      // 13. UI EVENT BINDINGS
+      // ==========================================
+      const sliderB = document.getElementById('slider-b');
+      const sliderX0 = document.getElementById('slider-x0');
+      const sliderOpacity = document.getElementById('slider-opacity');
+      const sliderBudget = document.getElementById('slider-budget');
+
+      sliderB.addEventListener('input', (e) => {
+        state.b = parseFloat(e.target.value);
+        sliderX0.max = state.b.toFixed(1);
+        rebuildHorn();
+        updatePaintMeshes();
+        updateCoMVisuals();
+        updateSliceVisuals();
+        updateDashboard();
+      });
+
+      sliderX0.addEventListener('input', (e) => {
+        state.x0 = parseFloat(e.target.value);
+        updateSliceVisuals();
+        updateDashboard();
+      });
+
+      sliderOpacity.addEventListener('input', (e) => {
+        state.opacity = parseFloat(e.target.value);
+        glassHornMaterial.opacity = state.opacity;
+        document.getElementById('label-opacity').textContent = `${Math.round(state.opacity * 100)}%`;
+      });
+
+      sliderBudget.addEventListener('input', (e) => {
+        state.paintBudget = parseFloat(e.target.value);
+        state.coatFrontX = 1.0;
+        state.simPlaying = true;
+        updateDashboard();
+      });
+
+      // 4 Main Lab Tabs
+      const labTabs = document.querySelectorAll('.lab-tab-btn');
+      const tabPanels = {
+        paradox: document.getElementById('tab-paradox'),
+        mechanics: document.getElementById('tab-mechanics'),
+        physics: document.getElementById('tab-physics'),
+        curves: document.getElementById('tab-curves'),
+      };
+
+      labTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          labTabs.forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('bg-sky-500/20', active);
+            b.classList.toggle('text-sky-300', active);
+            b.classList.toggle('border', active);
+            b.classList.toggle('border-sky-500/40', active);
+            b.classList.toggle('font-semibold', active);
+            b.classList.toggle('text-slate-400', !active);
+          });
+          Object.entries(tabPanels).forEach(([key, panel]) => {
+            panel.classList.toggle('hidden', key !== target);
+          });
+          if (target === 'curves') drawCalculusChart();
+        });
+      });
+
+      // Painter's Paradox 3-Mode Tabs
+      const simTabs = document.querySelectorAll('.sim-tab-btn');
+      const panelFill = document.getElementById('sim-panel-fill');
+      const panelCoat = document.getElementById('sim-panel-coat');
+      const panelThin = document.getElementById('sim-panel-thinning');
+
+      simTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.simMode = tab.dataset.sim;
+          state.simPlaying = true;
+          if (state.simMode === 'fill') state.fillFrontX = 1.0;
+          if (state.simMode === 'coat') state.coatFrontX = 1.0;
+
+          simTabs.forEach((btn) => {
+            const active = btn.dataset.sim === state.simMode;
+            btn.classList.toggle('bg-emerald-500/20', active && btn.dataset.sim === 'fill');
+            btn.classList.toggle('text-emerald-300', active && btn.dataset.sim === 'fill');
+            btn.classList.toggle('border-emerald-500/40', active && btn.dataset.sim === 'fill');
+            btn.classList.toggle('bg-amber-500/20', active && btn.dataset.sim === 'coat');
+            btn.classList.toggle('text-amber-300', active && btn.dataset.sim === 'coat');
+            btn.classList.toggle('border-amber-500/40', active && btn.dataset.sim === 'coat');
+            btn.classList.toggle('bg-cyan-500/20', active && btn.dataset.sim === 'thinning');
+            btn.classList.toggle('text-cyan-300', active && btn.dataset.sim === 'thinning');
+            btn.classList.toggle('border-cyan-500/40', active && btn.dataset.sim === 'thinning');
+            btn.classList.toggle('border', active);
+            btn.classList.toggle('text-slate-300', !active);
+          });
+
+          panelFill.classList.toggle('hidden', state.simMode !== 'fill');
+          panelCoat.classList.toggle('hidden', state.simMode !== 'coat');
+          panelThin.classList.toggle('hidden', state.simMode !== 'thinning');
+          updatePaintMeshes();
+          updateDashboard();
+        });
+      });
+
+      document.getElementById('btn-replay-sim').addEventListener('click', () => {
+        state.fillFrontX = 1.0;
+        state.coatFrontX = 1.0;
+        state.simPlaying = true;
+      });
+
+      // Phenomena Toggles
+      document.getElementById('toggle-com').addEventListener('change', (e) => {
+        state.showCoM = e.target.checked;
+        updateCoMVisuals();
+      });
+
+      document.getElementById('toggle-waves').addEventListener('change', (e) => {
+        state.showWaves = e.target.checked;
+        waveGroup.visible = state.showWaves;
+      });
+
+      document.getElementById('toggle-slice').addEventListener('change', (e) => {
+        state.sliceEnabled = e.target.checked;
+        updateSliceVisuals();
+      });
+
+      const btnSpinHorn = document.getElementById('btn-spin-horn');
+      btnSpinHorn.addEventListener('click', () => {
+        state.spinAxial = !state.spinAxial;
+        btnSpinHorn.classList.toggle('bg-indigo-500/40', state.spinAxial);
+        btnSpinHorn.textContent = state.spinAxial ? 'Spinning (Iₓ = π/6)' : 'Spin Axial (ωₓ)';
+      });
+
+      const btnCurvature = document.getElementById('btn-curvature-map');
+      btnCurvature.addEventListener('click', () => {
+        state.curvatureHeatmap = !state.curvatureHeatmap;
+        btnCurvature.classList.toggle('bg-cyan-500/40', state.curvatureHeatmap);
+        rebuildHorn();
+      });
+
+      // Wireframe & Auto-Rotate
+      const btnWireframe = document.getElementById('btn-wireframe');
+      const dotWireframe = document.getElementById('dot-wireframe');
+      btnWireframe.addEventListener('click', () => {
+        state.wireframe = !state.wireframe;
+        if (hornWireMesh) hornWireMesh.visible = state.wireframe;
+        btnWireframe.classList.toggle('bg-sky-500/20', state.wireframe);
+        btnWireframe.classList.toggle('border-sky-500/40', state.wireframe);
+        btnWireframe.classList.toggle('text-sky-300', state.wireframe);
+        dotWireframe.classList.toggle('bg-sky-400', state.wireframe);
+        dotWireframe.classList.toggle('bg-slate-500', !state.wireframe);
+      });
+
+      const btnAutoRotate = document.getElementById('btn-autorotate');
+      const dotAutoRotate = document.getElementById('dot-autorotate');
+      btnAutoRotate.addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        controls.autoRotate = state.autoRotate;
+        btnAutoRotate.classList.toggle('bg-sky-500/20', state.autoRotate);
+        btnAutoRotate.classList.toggle('border-sky-500/40', state.autoRotate);
+        btnAutoRotate.classList.toggle('text-sky-300', state.autoRotate);
+        dotAutoRotate.classList.toggle('bg-sky-400', state.autoRotate);
+        dotAutoRotate.classList.toggle('bg-slate-500', !state.autoRotate);
+      });
+
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setCameraPreset(btn.dataset.view));
+      });
+
+      const hudPanel = document.getElementById('hud-panel');
+      const toggleHudBtn = document.getElementById('toggle-hud-btn');
+      const iconClose = document.getElementById('icon-panel-close');
+      const iconOpen = document.getElementById('icon-panel-open');
+      const toggleLabel = document.getElementById('toggle-hud-label');
+      let hudVisible = true;
+
+      toggleHudBtn.addEventListener('click', () => {
+        hudVisible = !hudVisible;
+        hudPanel.classList.toggle('opacity-0', !hudVisible);
+        hudPanel.classList.toggle('pointer-events-none', !hudVisible);
+        hudPanel.classList.toggle('translate-x-6', !hudVisible);
+        iconClose.classList.toggle('hidden', !hudVisible);
+        iconOpen.classList.toggle('hidden', hudVisible);
+        toggleLabel.textContent = hudVisible ? 'Hide Lab' : 'Show Lab';
+      });
+
+      window.addEventListener('resize', () => {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        drawCalculusChart();
+      });
+
+      // ==========================================
+      // 14. INITIALIZE & ANIMATION LOOP
+      // ==========================================
+      rebuildHorn();
+      updateCoMVisuals();
+      updateSliceVisuals();
+      updateDashboard();
+
+      let lastTime = performance.now();
+
+      function animate(now = performance.now()) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // 1. Axial Spin Dynamics (Finite I_x = pi/6)
+        if (state.spinAxial) {
+          hornGroup.rotation.x += dt * 2.4;
+        }
+
+        // 2. Webster's Acoustic Wave Propagation
+        updateAcousticWaves(dt);
+
+        // 3. Painter's Paradox Simulation
+        if (state.simPlaying) {
+          if (state.simMode === 'fill' && state.fillFrontX < state.b) {
+            const speed = Math.min(0.55, 0.048 * Math.pow(state.fillFrontX, 1.15));
+            state.fillFrontX = Math.min(state.b, state.fillFrontX + speed);
+            updatePaintMeshes();
+            updateDashboard();
+          } else if (state.simMode === 'coat') {
+            const xExhausted = Math.min(state.b, solveCoatExhaustionX(state.paintBudget));
+            if (state.coatFrontX < xExhausted) {
+              const speed = Math.min(0.4, 0.04 * Math.pow(state.coatFrontX, 0.85));
+              state.coatFrontX = Math.min(xExhausted, state.coatFrontX + speed);
+              updatePaintMeshes();
+              updateDashboard();
+            }
+          }
+        }
+
+        // 4. Camera Tracking Modes
+        if (state.cameraMode === 'follow') {
+          const activeX = state.simMode === 'coat' ? state.coatFrontX : state.fillFrontX;
+          const r = 1 / activeX;
+          const camDist = Math.max(1.1, r * 4.5);
+          controls.target.lerp(new THREE.Vector3(activeX, 0, 0), 0.08);
+          camera.position.lerp(new THREE.Vector3(activeX + camDist * 0.4, camDist * 0.45, camDist * 1.15), 0.06);
+        } else if (state.cameraMode === 'com') {
+          const xBar = getCenterOfMassX(state.b);
+          controls.target.lerp(new THREE.Vector3(xBar, 0, 0), 0.08);
+        } else if (cameraTween) {
+          cameraTween.progress += 0.045;
+          const t = Math.min(1, cameraTween.progress);
+          const ease = 1 - Math.pow(1 - t, 3);
+          camera.position.lerpVectors(cameraTween.startPos, cameraTween.endPos, ease);
+          controls.target.lerpVectors(cameraTween.startLook, cameraTween.endLook, ease);
+          if (t >= 1) cameraTween = null;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    });
+  </script>
+</body>
+</html>
